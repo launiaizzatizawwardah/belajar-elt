@@ -5,19 +5,18 @@ Optional: KAGGLE_DATASET_SLUG (default: canggih/jog-description-and-salary-in-in
 """
 import json
 import os
+import sys
 from pathlib import Path
 from dotenv import load_dotenv
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 load_dotenv(PROJECT_ROOT / ".env")
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
 
-KEYWORDS = [
-    "Indonesia job", "Indonesia vacancy", "lowongan kerja Indonesia",
-    "IT jobs Indonesia", "information technology Indonesia",
-    "teknologi informasi Indonesia", "software Indonesia",
-    "software engineer Indonesia", "data analyst Indonesia",
-    "programmer Indonesia", "IT support Indonesia",
-]
+from scripts.keywords import SEARCH_KEYWORDS
+
+KEYWORDS = SEARCH_KEYWORDS
 DATASET_SLUG = os.getenv(
     "KAGGLE_DATASET_SLUG",
     "canggih/jog-description-and-salary-in-indonesia"

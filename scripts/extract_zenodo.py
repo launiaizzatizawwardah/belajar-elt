@@ -5,6 +5,7 @@ and download CSV files from records that meet the relevance threshold.
 import json
 import os
 import re
+import sys
 from html import unescape
 from pathlib import Path
 import requests
@@ -12,15 +13,13 @@ from dotenv import load_dotenv
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 load_dotenv(PROJECT_ROOT / ".env")
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
+
+from scripts.keywords import SEARCH_KEYWORDS, ZENODO_IT_TERMS
 
 API_URL = "https://zenodo.org/api/records"
-KEYWORDS = [
-    "Indonesia job", "Indonesia vacancy", "lowongan kerja Indonesia",
-    "IT jobs Indonesia", "information technology Indonesia",
-    "teknologi informasi Indonesia", "software Indonesia",
-    "software engineer Indonesia", "data analyst Indonesia",
-    "programmer Indonesia", "IT support Indonesia",
-]
+KEYWORDS = SEARCH_KEYWORDS
 PAGE_SIZE = int(os.getenv("ZENODO_PAGE_SIZE", "25"))
 MAX_PAGES = int(os.getenv("ZENODO_MAX_PAGES", "1"))
 MIN_SCORE = int(os.getenv("ZENODO_MIN_SCORE", "3"))
@@ -28,12 +27,7 @@ OUTPUT_DIR = Path(os.getenv("ETL_RAW_DIR", str(PROJECT_ROOT / "data" / "raw"))) 
 DOWNLOAD_DIR = OUTPUT_DIR / "dataset"
 DOWNLOAD_DIR.mkdir(parents=True, exist_ok=True)
 
-IT_TERMS = [
-    "information technology", "teknologi informasi", "computer science",
-    "software", "programmer", "data analyst", "data engineer",
-    "data scientist", "IT support", "quality assurance", "network",
-    "cybersecurity", "developer", "devops"
-]
+IT_TERMS = ZENODO_IT_TERMS
 JOB_TERMS = [
     "job", "jobs", "vacancy", "vacancies", "lowongan kerja",
     "lowongan pekerjaan", "job posting", "job description",

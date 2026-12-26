@@ -1,15 +1,18 @@
 """
 Runner ETL lokal (tanpa Docker / Airflow).
-Menjalankan extract Zenodo, Kaggle, dan Hugging Face lalu mengirim notifikasi Telegram.
+Menjalankan Extract (Zenodo, Kaggle, Hugging Face) -> Transform -> Load
+lalu mengirim notifikasi Telegram.
 
 Contoh pemakaian:
     python run_etl.py
     python run_etl.py --sources zenodo huggingface
+    python run_etl.py --skip-extract
     python run_etl.py --no-telegram
 """
 import argparse
 import os
 import sys
+import time
 import traceback
 import urllib.parse
 import urllib.request
@@ -22,6 +25,8 @@ PROJECT_ROOT = Path(__file__).resolve().parent
 load_dotenv(PROJECT_ROOT / ".env")
 
 from scripts import extract_huggingface, extract_kaggle, extract_zenodo
+from scripts import load as load_stage
+from scripts import transform as transform_stage
 
 EXTRACTORS = {
     "zenodo": extract_zenodo.extract,
@@ -53,14 +58,52 @@ def kirim_telegram(pesan: str) -> None:
         print(f"Gagal mengirim notifikasi Telegram: {exc}")
 
 
+def jalankan_stage(nama: str, fungsi, notifikasi) -> tuple[bool, str | None]:
+    """Jalankan satu tahap ETL dengan notifikasi mulai/selesai/gagal."""
+    label = nama.upper()
+    print(f"\n=== {label} ===")
+    notifikasi(
+        f"⏳ Mulai {label}\n"
+        f"Waktu: {datetime.now():%Y-%m-%d %H:%M:%S}"
+    )
+    started = time.perf_counter()
+    try:
+        fungsi()
+        duration = time.perf_counter() - started
+        print(f"[OK] {nama}")
+        notifikasi(
+            f"✅ {label} SELESAI\n"
+            f"Durasi: {duration:.1f} detik\n"
+            f"Waktu: {datetime.now():%Y-%m-%d %H:%M:%S}"
+        )
+        return True, None
+    except Exception as exc:
+        duration = time.perf_counter() - started
+        print(f"[GAGAL] {nama}: {exc}")
+        traceback.print_exc()
+        notifikasi(
+            f"❌ {label} GAGAL\n"
+            f"Durasi: {duration:.1f} detik\n"
+            f"Error: {str(exc)[:300]}"
+        )
+        return False, str(exc)
+
+
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Jalankan extract dataset tanpa Docker.")
+    parser = argparse.ArgumentParser(
+        description="Jalankan ETL lokal (extract -> transform -> load) tanpa Docker."
+    )
     parser.add_argument(
         "--sources",
         nargs="+",
         choices=list(EXTRACTORS.keys()),
         default=list(EXTRACTORS.keys()),
         help="Pilih sumber yang akan dijalankan (default: semua).",
+    )
+    parser.add_argument(
+        "--skip-extract",
+        action="store_true",
+        help="Lewati tahap extract, langsung jalankan transform & load dari data raw yang ada.",
     )
     parser.add_argument(
         "--no-telegram",
@@ -73,16 +116,35 @@ def main() -> int:
     succeeded = []
     failed = []
 
-    for source in args.sources:
-        print(f"\n=== EXTRACT: {source.upper()} ===")
-        try:
-            EXTRACTORS[source]()
-            succeeded.append(source)
-            print(f"[OK] {source}")
-        except Exception as exc:
-            failed.append((source, str(exc)))
-            print(f"[GAGAL] {source}: {exc}")
-            traceback.print_exc()
+    def notifikasi(pesan: str) -> None:
+        if not args.no_telegram:
+            kirim_telegram(pesan)
+
+    # 1. EXTRACT
+    if not args.skip_extract:
+        for source in args.sources:
+            ok, err = jalankan_stage(f"EXTRACT: {source.upper()}", EXTRACTORS[source], notifikasi)
+            if ok:
+                succeeded.append(source)
+            else:
+                failed.append((f"extract:{source}", err or ""))
+
+    # 2. TRANSFORM
+    ok_transform, err_transform = jalankan_stage("TRANSFORM", transform_stage.transform, notifikasi)
+    if ok_transform:
+        succeeded.append("transform")
+    else:
+        failed.append(("transform", err_transform or ""))
+
+    # 3. LOAD (hanya jika transform berhasil)
+    if ok_transform:
+        ok_load, err_load = jalankan_stage("LOAD", load_stage.load, notifikasi)
+        if ok_load:
+            succeeded.append("load")
+        else:
+            failed.append(("load", err_load or ""))
+    else:
+        failed.append(("load", "dilewati karena transform gagal"))
 
     finished_at = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     summary_lines = [
@@ -94,14 +156,13 @@ def main() -> int:
     ]
     if failed:
         summary_lines.append("Gagal:")
-        for source, err in failed:
-            summary_lines.append(f"- {source}: {err[:300]}")
+        for stage, err in failed:
+            summary_lines.append(f"- {stage}: {err[:300]}")
 
     pesan = "\n".join(summary_lines)
     print("\n" + pesan)
 
-    if not args.no_telegram:
-        kirim_telegram(pesan)
+    notifikasi(pesan)
 
     return 1 if failed else 0
 

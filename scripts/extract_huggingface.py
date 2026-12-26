@@ -4,6 +4,7 @@ Download only the research dataset repositories configured below.
 """
 import json
 import os
+import sys
 from pathlib import Path
 import requests
 from dotenv import load_dotenv
@@ -11,15 +12,13 @@ from huggingface_hub import snapshot_download
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 load_dotenv(PROJECT_ROOT / ".env")
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
+
+from scripts.keywords import SEARCH_KEYWORDS
 
 API_URL = "https://huggingface.co/api/datasets"
-KEYWORDS = [
-    "Indonesia job", "Indonesia vacancy", "lowongan kerja Indonesia",
-    "IT jobs Indonesia", "information technology Indonesia",
-    "teknologi informasi Indonesia", "software Indonesia",
-    "software engineer Indonesia", "data analyst Indonesia",
-    "programmer Indonesia", "IT support Indonesia",
-]
+KEYWORDS = SEARCH_KEYWORDS
 # Dataset yang sudah pernah dipertimbangkan dalam penelitian.
 # Tambahkan/hapus repo hanya setelah memastikan dataset tersebut memang digunakan.
 TARGET_REPOS = [
