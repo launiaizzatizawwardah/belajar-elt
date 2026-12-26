@@ -6,7 +6,11 @@ import json
 import os
 from pathlib import Path
 import requests
+from dotenv import load_dotenv
 from huggingface_hub import snapshot_download
+
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+load_dotenv(PROJECT_ROOT / ".env")
 
 API_URL = "https://huggingface.co/api/datasets"
 KEYWORDS = [
@@ -22,7 +26,7 @@ TARGET_REPOS = [
     "SandKing/Indonesian-labor-market",
     "alflax77/glints-job-scraping",
 ]
-OUTPUT_DIR = Path(os.getenv("ETL_RAW_DIR", "/opt/airflow/data/raw")) / "huggingface"
+OUTPUT_DIR = Path(os.getenv("ETL_RAW_DIR", str(PROJECT_ROOT / "data" / "raw"))) / "huggingface"
 OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 HF_TOKEN = os.getenv("HF_TOKEN")  # opsional untuk repo private/gated
 

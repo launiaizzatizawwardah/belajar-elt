@@ -6,7 +6,10 @@ Optional: KAGGLE_DATASET_SLUG (default: canggih/jog-description-and-salary-in-in
 import json
 import os
 from pathlib import Path
-from kaggle.api.kaggle_api_extended import KaggleApi
+from dotenv import load_dotenv
+
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+load_dotenv(PROJECT_ROOT / ".env")
 
 KEYWORDS = [
     "Indonesia job", "Indonesia vacancy", "lowongan kerja Indonesia",
@@ -19,12 +22,14 @@ DATASET_SLUG = os.getenv(
     "KAGGLE_DATASET_SLUG",
     "canggih/jog-description-and-salary-in-indonesia"
 )
-OUTPUT_DIR = Path(os.getenv("ETL_RAW_DIR", "/opt/airflow/data/raw")) / "kaggle"
+OUTPUT_DIR = Path(os.getenv("ETL_RAW_DIR", str(PROJECT_ROOT / "data" / "raw"))) / "kaggle"
 OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 
 def extract():
     if not os.getenv("KAGGLE_USERNAME") or not os.getenv("KAGGLE_KEY"):
         raise RuntimeError("Kredensial Kaggle belum tersedia. Atur KAGGLE_USERNAME dan KAGGLE_KEY.")
+
+    from kaggle.api.kaggle_api_extended import KaggleApi
 
     api = KaggleApi()
     api.authenticate()

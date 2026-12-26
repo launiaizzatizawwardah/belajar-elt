@@ -8,6 +8,10 @@ import re
 from html import unescape
 from pathlib import Path
 import requests
+from dotenv import load_dotenv
+
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+load_dotenv(PROJECT_ROOT / ".env")
 
 API_URL = "https://zenodo.org/api/records"
 KEYWORDS = [
@@ -20,7 +24,7 @@ KEYWORDS = [
 PAGE_SIZE = int(os.getenv("ZENODO_PAGE_SIZE", "25"))
 MAX_PAGES = int(os.getenv("ZENODO_MAX_PAGES", "1"))
 MIN_SCORE = int(os.getenv("ZENODO_MIN_SCORE", "3"))
-OUTPUT_DIR = Path(os.getenv("ETL_RAW_DIR", "/opt/airflow/data/raw")) / "zenodo"
+OUTPUT_DIR = Path(os.getenv("ETL_RAW_DIR", str(PROJECT_ROOT / "data" / "raw"))) / "zenodo"
 DOWNLOAD_DIR = OUTPUT_DIR / "dataset"
 DOWNLOAD_DIR.mkdir(parents=True, exist_ok=True)
 
